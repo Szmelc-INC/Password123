@@ -619,7 +619,27 @@ func trackedFiles(root string) []string {
 	return files
 }
 
-var remoteRef = regexp.MustCompile(`(?i)<(script|link|img|iframe)[^>]+(src|href)\s*=\s*["']?(https?:)?//`)
+// A canonical link is metadata, not a subresource: CSP does not fetch it and
+// it is expected to point at the public URL. Remote scripts, images, frames
+// and non-canonical stylesheet/preload links still fail the check.
+var (
+	remoteSrcRef = regexp.MustCompile(`(?i)<(script|img|iframe)[^>]+src\s*=\s*["']?(https?:)?//`)
+	linkTagRef   = regexp.MustCompile(`(?i)<link\b[^>]*>`)
+	remoteHref   = regexp.MustCompile(`(?i)\bhref\s*=\s*["']?(https?:)?//`)
+	canonicalRel = regexp.MustCompile(`(?i)\brel\s*=\s*["']?canonical(?:["'\s>])`)
+)
+
+func hasRemoteRef(s string) bool {
+	if remoteSrcRef.MatchString(s) {
+		return true
+	}
+	for _, tag := range linkTagRef.FindAllString(s, -1) {
+		if remoteHref.MatchString(tag) && !canonicalRel.MatchString(tag) {
+			return true
+		}
+	}
+	return false
+}
 
 func (r *run) checkPortal() {
 	idx := "docs/index.html"
@@ -638,7 +658,7 @@ func (r *run) checkPortal() {
 	if strings.Contains(s, "'unsafe-inline'") || strings.Contains(s, "'unsafe-eval'") {
 		r.add("portal", Error, idx, "CSP must not allow unsafe-inline or unsafe-eval")
 	}
-	if remoteRef.MatchString(s) {
+	if hasRemoteRef(s) {
 		r.add("portal", Error, idx, "portal loads a remote resource; bundle every dependency locally")
 	}
 	sc := bufio.NewScanner(strings.NewReader(s))

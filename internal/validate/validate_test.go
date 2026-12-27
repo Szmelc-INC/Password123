@@ -100,6 +100,9 @@ func TestFailClosed(t *testing.T) {
 		{"remote script in portal", "portal", func(t *testing.T, root string) {
 			replaceIn(t, filepath.Join(root, "docs/index.html"), "</head>", `<script src="https://cdn.example/x.js"></script></head>`)
 		}},
+		{"remote stylesheet in portal", "portal", func(t *testing.T, root string) {
+			replaceIn(t, filepath.Join(root, "docs/index.html"), "</head>", `<link rel="stylesheet" href="https://cdn.example/x.css"></head>`)
+		}},
 		{"demo identity copied to another path", "secrets", func(t *testing.T, root string) {
 			b, _ := os.ReadFile(filepath.Join(root, DemoIdentityPath))
 			os.MkdirAll(filepath.Join(root, "docs/demo"), 0o755)
